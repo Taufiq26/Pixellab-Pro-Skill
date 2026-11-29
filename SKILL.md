@@ -1,6 +1,6 @@
 ---
 name: pixellab-pro
-description: Production-grade workflow for generating game assets with the PixelLab MCP (api.pixellab.ai/mcp). Use whenever a task calls any PixelLab MCP tool or asks for pixel-art characters, animations, objects/props, item packs, UI kits, tilesets, maps/interiors, VFX, or sellable asset packs. Encodes the official PixelLab tutorial workflows (states-before-animation, interpolation, chaining, mirroring, style references, UI split/9-slice/states, tileset types, map inpainting) plus a quality gate, cost discipline and export/selling checklist.
+description: Production-grade workflow for generating game assets with the PixelLab MCP (api.pixellab.ai/mcp). Use whenever a task calls any PixelLab MCP tool or asks for pixel-art characters, animations, objects/props, item packs, rarity/tier/level-up variant sets, UI kits, tilesets, maps/interiors, VFX, or sellable asset packs. Encodes the official PixelLab tutorial workflows (states-before-animation, interpolation, chaining, mirroring, style references, UI split/9-slice/states, tileset types, map inpainting) plus a quality gate, cost discipline and export/selling checklist.
 ---
 
 # PixelLab Pro
@@ -43,7 +43,8 @@ Tool names below are the MCP tool names (in Claude Code they appear as
 | Single prop / item pack | `create_1_direction_object` (`item_descriptions`, `style_images`) → review → `select_object_frames` | Candidates come in a review grid; keep only the good ones. |
 | Rotatable prop (throne, cart) | `create_8_direction_object` or `expand_object_to_8_directions` | |
 | Prop that must sit in an existing map | `create_map_object(background_image=..., inpainting=...)` | Matches map style + lighting. |
-| More items in an existing style | `create_image_pro_from_style` (1–4 style images) | The "style reference" trick from the tutorials. |
+| More items in an existing style | `create_image_pro_from_style` (up to 8 style images at small sizes) | The "style reference" trick from the tutorials. |
+| Rarity / tier / level-up variants of existing items or units (common→legendary, level 1→N) | `create_image_pro_from_style` "variant ladder": base items as style refs, ONE call returns the whole grid | **Mandatory route** for ≥2 items × ≥3 tiers — never one `create_object_state` per tier. Splitting into several calls follows the anchor-chain protocol. See `references/objects-and-packs.md` §G–G.1. |
 | UI kit | `create_ui_asset` → `update_ui_asset(split)` → `nine_slice` → `create_ui_states` | See `references/ui.md`. |
 | Inventory icons / item slots | `create_image_pro_from_style` with a UI element as style | Better than UI tool for many small items. |
 | Square top-down terrain transition | `create_topdown_tileset` (`mode="pro"` for final) | Chain terrains with base tile ids. |
@@ -118,6 +119,9 @@ human pass.
   standard tileset, v3 animation at ≤64px) — commit Pro (10–25) only to finals.
 - Batch: one `create_1_direction_object` with `item_descriptions` beats many
   single calls; `edit_animation` costs the same for 2 or 16 frames.
+- Tier/rarity/level variants: one `create_image_pro_from_style` grid call
+  (objects-and-packs §G) replaces N×T state calls. Example: 4 items × 4
+  tiers via states ≈ 12 Pro calls (~120+ gens). The ladder needs 1 call.
 - Free tools: all map ops except inpaint, `mirror_animation`, `set_canvas_size`,
   `import_object`, `export_asset`, `save_to_asset`, `manage_state`,
   `update_ui_asset`, `pixelart_workbench`, `vfx_workbench` (subscribers).

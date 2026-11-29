@@ -129,7 +129,7 @@ Checklist:
 - If an LLM-generated paragraph mentions frames/fps, keep only the motion parts.
 
 ## E. Defaults that worked in past projects
-- Gambit Realms: 64x64, `low top-down`, selective outline, detailed shading;
-  player pieces face north, enemies south.
+- Board / tactics games (pieces on a grid): 64x64, `low top-down`, selective
+  outline, detailed shading; player pieces face north, enemies south.
 - Character drift or swoosh trails: simplify the action, describe "no slash
   trail, no swoosh effects", start from a matching state.

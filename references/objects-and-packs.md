@@ -68,3 +68,90 @@ inpainting={"type":"oval","fraction":0.6})` — generated *into* the scene so
 perspective and lighting match; returned as a normal transparent object.
 Keep a character in the crop as a size reference, and add "small" /
 "top-down front-facing" to the prompt if the first result is oversized.
+
+## G. Variant ladder: rarity / tier / level-up sets in ONE call
+
+Source: PixelLab short "This Loot Generation Trick Saves Hours". 4 base items
+were passed as style refs, and one call returned 4 rarity tiers of each.
+
+**When:** ≥2 items/units need ≥3 progression tiers (loot rarity, weapon or unit
+levels, building upgrades, crafting quality). Do NOT make one
+`create_object_state` per tier. That costs items × tiers Pro calls and the
+tiers drift apart.
+
+Variables, all decided per project (never hard-code them from an example):
+- `I` = number of base items/units
+- `T` = number of tiers
+- `R_max` = max style refs for the chosen output size
+- `C` = cells per call for that size
+
+```
+create_image_pro_from_style(
+  style_images=[<approved tier-1 sprite of each item>],
+  description="Create <T> progression variants for each item: <tier names in order>.
+    Keep the same core design, silhouette, proportions and overall style; each tier
+    is progressively more detailed, ornate and valuable-looking.
+    One row per item in the order <item list>; columns left to right = <tier list>.
+    <Tier Table lines>",
+  no_background=true)
+```
+
+Grid capacity scales with output size, and it is still one call per grid. The
+official demo showed 32px → 64 cells, 64px → 16 and 128px → 4. Output size
+follows the ref size. The ladder, `R_max` and price can change, so confirm
+them with `search_help(tool="create_image_pro_from_style")` once per session
+and state the price before calling.
+
+### Rules (mandatory)
+1. **Approved base first.** Refs are the cleaned tier-1 sprites at final game
+   size. Bad refs mean every cell is bad.
+2. **Tier Table before any call.** Write it in the Art Bible: for each tier,
+   give its name, accent colour + hex, and what it adds (trim → gems → glow →
+   aura…). Paste the same table verbatim into every call of the set.
+3. **Spell out the grid.** Give row order (items) and column order (tiers) in
+   the description. Verify the result follows it. Don't assume it does.
+4. **Identity clause always:** "keep the same core design, silhouette,
+   proportions and overall style". Without it, high tiers turn into
+   different objects.
+5. **Fit check:** if `I × T ≤ C` and `I ≤ R_max`, use one call. Otherwise
+   split (§G.1).
+6. **Post-process:** slice cells. Run `reduce_colors` on ALL cells of ALL
+   batches in ONE call with the game palette. Name files `<item>_<tier>.png`.
+   `import_object` only the cells that need states/animation.
+7. **QA:** build a contact sheet (items × tiers, every batch together). Check
+   that each row reads as one entity, tiers are distinct at game size, steps
+   between tiers are even, and no tier changes silhouette.
+
+### G.1 Splitting into several calls without breaking identity
+
+Prefer splitting in this order:
+
+1. **Split by items, not tiers.** Each call carries the FULL ladder for a
+   subset of items. Every item's progression then comes from one generation
+   and is internally coherent. The other items stay consistent because all
+   calls share the same style refs, Tier Table and description text.
+2. **Lower the output size** only if the game accepts it (more cells per call).
+3. **Split by tiers last.** Do this only when one item's full ladder cannot fit
+   in one call, or the tiers blur together. Then use the **anchor-chain
+   protocol**:
+   - Batch 1 = tiers 1…k. Approve it before starting batch 2.
+   - Batch 2 refs = each item's tier-1 sprite (identity) + its approved tier-k
+     sprite (progression level). If that exceeds `R_max`, reduce items per
+     batch. Never drop the anchors.
+   - Batch 2 grid starts again at tier k (overlap column), then k+1…T. Write
+     the description as a continuation: "continue the same progression from
+     tier k; tier k must look identical to the reference".
+   - Same output size, same Tier Table, same description wording and same
+     palette in every batch. Change only the tier list.
+   - **Gate:** the regenerated tier-k cell must match the approved tier-k
+     (same silhouette, layout and colours). If it doesn't, reject batch 2 and
+     retry. Don't patch it. Discard the overlap cell and keep batch 1's tier k.
+   - After the gate, check the step from k to k+1 on the contact sheet. It
+     must look like the earlier steps, not a jump to a new design.
+4. **Fixing a single bad cell:** `edit_image_pixen` / `inpaint_image` that cell
+   with its row neighbours as reference. Never regenerate the whole set for
+   one outlier.
+
+**Colour-only tiers cost 0 gens.** If tiers differ only in colour and the
+shape stays the same, recolour in code or with `pixelart_workbench` cluster
+recolor instead. Use the ladder when tiers also gain detail.
