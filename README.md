@@ -14,6 +14,7 @@ Aseprite/Pixelorama.
 |---|---|
 | `SKILL.md` | Core rules, tool routing table, animation rules, quality gate, cost discipline |
 | `references/characters-and-animation.md` | v3 characters, states, animation modes, interpolation, chaining, mirroring |
+| `references/paperdoll-equipment.md` | Paperdoll base + swappable equipment (default for every character), recolour, dressing animations, engine draw order |
 | `references/objects-and-packs.md` | Object creator, packs with candidate review, style references, object states |
 | `references/ui.md` | UI template → split → 9-slice → states → icons |
 | `references/tiles-and-maps.md` | All tileset types, map editor, interiors, inpainting |

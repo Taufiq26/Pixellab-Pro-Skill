@@ -30,7 +30,7 @@ the result back with `save_to_asset`.
 | Background left behind | `remove_background` (1 gen) |
 | Small content change on one sprite | `edit_image_pixen` (1 gen) |
 | Same change on many frames | `edit_animation` (10+ gens, batch up to 16 frames) |
-| New outfit on an existing animation | `transfer_outfit` |
+| New outfit on an existing animation | Paperdoll: `character_equipment(action="dress_animation")`. Non-paperdoll character: `transfer_outfit` |
 | Body part wrong in one region | `inpaint_image` / `inpaint_image_pro_flash` |
 | Asymmetric flip needed | `mirror` in workbench, `mirror_animation` for whole directions |
 

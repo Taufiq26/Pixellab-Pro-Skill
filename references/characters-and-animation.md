@@ -27,6 +27,9 @@ create_character(
 - **Palette lock:** only `mode="pro"` takes `palette` / `max_colors`.
 - Review all 8 rotations. If one direction is off, fix it in cleanup or redraw
   that rotation and `save_to_asset(target="character:<id>:<dir>")`.
+- **Then make it a paperdoll (default):**
+  `create_character_state(character_id, paperdoll_base=true)`. The outfit comes
+  back as swappable items. See `paperdoll-equipment.md`.
 
 ## B. States (do this before animating)
 
@@ -40,8 +43,11 @@ create_character_state(character_id, edit_description="fighting pose, fists up",
 Uses:
 - **Animation start poses:** mid-walk, mid-run, fighting stance, mid-swing,
   crouch, laying down, sitting, eating from the floor, mid-grab.
-- **Variants:** outfits (red outfit, christmas outfit), damaged, powered-up,
-  on fire, seasonal, NPC/enemy armour variants, boss phases.
+- **Variants:** damaged, powered-up,
+  on fire, boss phases. Outfits, armour and costumes (red outfit, christmas
+  outfit, NPC/enemy armour) are paperdoll items (`character_equipment`), not
+  states. Use a state for an outfit only on a character that opted out of the
+  paperdoll.
 - Keeps the same identity — for a *different* character in the same style use
   `create_character` with style references instead.
 - Adds big props/effects? Give room: `override_width` / `override_height`

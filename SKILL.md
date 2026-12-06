@@ -1,6 +1,6 @@
 ---
 name: pixellab-pro
-description: Production-grade workflow for generating game assets with the PixelLab MCP (api.pixellab.ai/mcp). Use whenever a task calls any PixelLab MCP tool or asks for pixel-art characters, animations, objects/props, item packs, rarity/tier/level-up variant sets, UI kits, tilesets, maps/interiors, VFX, or sellable asset packs. Encodes the official PixelLab tutorial workflows (states-before-animation, interpolation, chaining, mirroring, style references, UI split/9-slice/states, tileset types, map inpainting) plus a quality gate, cost discipline and export/selling checklist.
+description: Production-grade workflow for generating game assets with the PixelLab MCP (api.pixellab.ai/mcp). Use whenever a task calls any PixelLab MCP tool or asks for pixel-art characters (paperdoll / swappable equipment by default), outfits, animations, objects/props, item packs, rarity/tier/level-up variant sets, UI kits, tilesets, maps/interiors, VFX, or sellable asset packs. Encodes the official PixelLab tutorial workflows (states-before-animation, interpolation, chaining, mirroring, style references, UI split/9-slice/states, tileset types, map inpainting) plus a quality gate, cost discipline and export/selling checklist.
 ---
 
 # PixelLab Pro
@@ -29,16 +29,26 @@ Tool names below are the MCP tool names (in Claude Code they appear as
 4. **Upload local files with `get_upload_url`** and pass `upload:<id>`.
    Never paste large base64 inline — clients truncate it.
 5. **Wait with `wait_for_jobs`**, never sleep-loop polling.
+6. **Every character is a paperdoll by default.** After `create_character`
+   (or for any existing character that will be used in a game), make the
+   paperdoll base with `create_character_state(paperdoll_base=true)`. That
+   gives a bare base, with the outfit split into items. All outfits, armour
+   and costume variants are then `character_equipment` items (one layer per
+   slot), not redrawn characters or states. Opt-out: only when the user says
+   "no paperdoll", or when the body cannot wear items (slime, blob,
+   mechanical, quadruped outside the bear/cat/dog/horse/lion templates). State
+   the skip in the report. Full workflow: `references/paperdoll-equipment.md`.
 
 ## 1. Route the request to the right tool
 
 | Need | Tool (primary) | Notes |
 |---|---|---|
-| Animatable character (humanoid) | `create_character` mode `v3` | 8 dirs, up to 256px. `pro` when matching a style picture or `style_character_id`, or for palette lock. |
+| Animatable character (humanoid) | `create_character` mode `v3` → `create_character_state(paperdoll_base=true)` | 8 dirs, up to 256px. `pro` when matching a style picture or `style_character_id`, or for palette lock (recommended for paperdolls, so later items share the palette). The paperdoll step is the default (§0.6). |
 | Animal / quadruped | `create_character` `body_type="quadruped"` + template, or `create_character_pro_flash(template_id=...)` ≥64px, say "standing on all four legs" | v3 from text is humanoid only. |
 | Non-humanoid creature (slime, crab, boss blob) | draw it first (`create_image_pro` / `create_image_pro_flash`) → `create_character(mode="pro", reference_image_url=...)` or `create_object_pro_flash(n_directions=8)` | |
 | Sidescroller character | `create_character_pro_flash(n_directions=2)` | Proper platformer east/west. |
-| Pose / outfit / damaged / seasonal variant | `create_character_state` / `create_object_state` | Same identity, all directions. |
+| Pose / damaged / seasonal variant | `create_character_state` / `create_object_state` | Same identity, all directions. |
+| Outfit, armour, hair, costume, equipment (character) | `character_equipment` on the paperdoll base: `make_item` (slot + description), `wear`/`take_off`, `recolour` (free), `fit_hair`, `dress_animation` | Not a state, not a new character. Each item is its own layer per direction and frame, swappable in the game. Colour/tier variants of an item are `recolour`. See `references/paperdoll-equipment.md`. |
 | Animation | `animate_character` / `animate_object` / `animate_image` | See §2 — always start from a matching state. |
 | Single prop / item pack | `create_1_direction_object` (`item_descriptions`, `style_images`) → review → `select_object_frames` | Candidates come in a review grid; keep only the good ones. |
 | Rotatable prop (throne, cart) | `create_8_direction_object` or `expand_object_to_8_directions` | |
@@ -91,8 +101,15 @@ Full detail: `references/characters-and-animation.md`.
 8. **Per-direction verdict:** for each direction decide keep / clean up / reroll.
    A good motion with a small defect (mouth flapping, flickering wood) is fixed
    in cleanup, not rerolled.
-9. **Lock colours across frames:** pass `palette` where supported, and run
-   `reduce_colors` on ALL frames/directions of an asset in ONE call.
+9. **Paperdolls keep rule 1.** Make the pose state from the bare paperdoll
+   base, put the outfit items on that pose state (`show` → `wear`, else
+   `make_item` with the same slot/description/name as on the base), animate the
+   bare pose state, mirror, then
+   `character_equipment(action="dress_animation", animation_group_id=...)` on
+   it. Never animate a flattened dressed sprite. See
+   `references/paperdoll-equipment.md` §D.
+10. **Lock colours across frames:** pass `palette` where supported, and run
+    `reduce_colors` on ALL frames/directions of an asset in ONE call.
 
 ## 3. Quality gate — nothing is "done" until it passes
 
@@ -108,6 +125,10 @@ Full procedure: `references/cleanup-and-qa.md`.
 - [ ] Palette shared across all frames/directions (`reduce_colors` batch).
 - [ ] Fixes written back with `save_to_asset` (keep the original with
       `manage_state duplicate` first).
+- [ ] Paperdoll characters: every item checked per direction (skin through
+      visors, hair holes, edge gaps, off-palette pixels); every pose state
+      carries the full outfit and every animation is dressed (`show` lists it); hair hidden or `fit_hair` under headwear;
+      draw order (incl. per-direction `back` slot) written down for the engine.
 - [ ] Exported in the engine's format (`references/export-and-selling.md`).
 
 Report honestly which items were skipped and which frames still need a
@@ -122,6 +143,10 @@ human pass.
 - Tier/rarity/level variants: one `create_image_pro_from_style` grid call
   (objects-and-packs §G) replaces N×T state calls. Example: 4 items × 4
   tiers via states ≈ 12 Pro calls (~120+ gens). The ladder needs 1 call.
+- Paperdoll: `character_equipment` `recolour` and `rename` are free. Use
+  `estimate=true` before `make_item` / `dress_animation` / `fit_hair` /
+  `take_apart` batches. A new outfit is N items, not a new character × every
+  animation.
 - Free tools: all map ops except inpaint, `mirror_animation`, `set_canvas_size`,
   `import_object`, `export_asset`, `save_to_asset`, `manage_state`,
   `update_ui_asset`, `pixelart_workbench`, `vfx_workbench` (subscribers).
@@ -135,6 +160,7 @@ human pass.
 | File | Read when |
 |---|---|
 | `references/characters-and-animation.md` | Characters, states, any animation |
+| `references/paperdoll-equipment.md` | Every character (paperdoll is the default), outfits, equipment, wardrobe, engine layering |
 | `references/objects-and-packs.md` | Props, item packs, object states/animations |
 | `references/ui.md` | Any UI work |
 | `references/tiles-and-maps.md` | Tilesets, maps, interiors, rooms |
