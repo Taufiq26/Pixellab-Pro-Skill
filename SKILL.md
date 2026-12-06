@@ -50,6 +50,7 @@ Tool names below are the MCP tool names (in Claude Code they appear as
 | Pose / damaged / seasonal variant | `create_character_state` / `create_object_state` | Same identity, all directions. |
 | Outfit, armour, hair, costume, equipment (character) | `character_equipment` on the paperdoll base: `make_item` (slot + description), `wear`/`take_off`, `recolour` (free), `fit_hair`, `dress_animation` | Not a state, not a new character. Each item is its own layer per direction and frame, swappable in the game. Colour/tier variants of an item are `recolour`. See `references/paperdoll-equipment.md`. |
 | Animation | `animate_character` / `animate_object` / `animate_image` | See §2 — always start from a matching state. |
+| Form change: grow/shrink, evolve, merge result, tier/level-up, power-up, transform, damaged → broken | Form B as `create_character_state` / `create_object_state` → `animate_*` (`pixminimax`/`v3`) with `custom_start_frame_url`=A and `end_frame_url`=B, one direction per call | Never hard-cut between forms. Same canvas for both ends; describe the cause, not the result. Way back = clip played backwards, or B → A swapped if it is a different motion. See `references/characters-and-animation.md` §C "Form transitions". |
 | Single prop / item pack | `create_1_direction_object` (`item_descriptions`, `style_images`) → review → `select_object_frames` | Candidates come in a review grid; keep only the good ones. |
 | Rotatable prop (throne, cart) | `create_8_direction_object` or `expand_object_to_8_directions` | |
 | Prop that must sit in an existing map | `create_map_object(background_image=..., inpainting=...)` | Matches map style + lighting. |
@@ -86,7 +87,10 @@ Full detail: `references/characters-and-animation.md`.
 3. **Use interpolation for transitions.** Pass `end_frame_url` (characters/objects)
    or `last_frame_url` (`animate_image`): lay down → stand up, idle → cast pose,
    leafy tree → burnt tree, day → night. Same image as start and end = a
-   controlled loop (e.g. "holds the spell, subtle loop").
+   controlled loop (e.g. "holds the spell, subtle loop"). A **form change**
+   (grow, evolve, merge result, tier-up) is a transition between two states:
+   start frame = form A, end frame = form B
+   (`references/characters-and-animation.md` §C "Form transitions").
 4. **Chain long sequences.** Take the last frame of clip A as the start frame of
    clip B ("takes hat off" → "hat turns into fireball" → "throws fire spell").
    Trim a bad tail frame before chaining.
@@ -101,13 +105,13 @@ Full detail: `references/characters-and-animation.md`.
 8. **Per-direction verdict:** for each direction decide keep / clean up / reroll.
    A good motion with a small defect (mouth flapping, flickering wood) is fixed
    in cleanup, not rerolled.
-9. **Paperdolls keep rule 1.** Make the pose state from the bare paperdoll
-   base, put the outfit items on that pose state (`show` → `wear`, else
-   `make_item` with the same slot/description/name as on the base), animate the
-   bare pose state, mirror, then
-   `character_equipment(action="dress_animation", animation_group_id=...)` on
-   it. Never animate a flattened dressed sprite. See
-   `references/paperdoll-equipment.md` §D.
+9. **Paperdolls keep rule 1, and equipment comes from PixelLab, not prompts.**
+   Make the bare pose state from the paperdoll base. Animate **on the base**
+   with `custom_start_frame_url` = the pose (one direction per call), mirror,
+   then `character_equipment(action="dress_animation")`. Every frame,
+   including the pose frame, is dressed with the base's items. Items are
+   described once; later item prompts are revisions only. Never animate a
+   flattened dressed sprite. See `references/paperdoll-equipment.md` §D.
 10. **Lock colours across frames:** pass `palette` where supported, and run
     `reduce_colors` on ALL frames/directions of an asset in ONE call.
 
@@ -126,8 +130,9 @@ Full procedure: `references/cleanup-and-qa.md`.
 - [ ] Fixes written back with `save_to_asset` (keep the original with
       `manage_state duplicate` first).
 - [ ] Paperdoll characters: every item checked per direction (skin through
-      visors, hair holes, edge gaps, off-palette pixels); every pose state
-      carries the full outfit and every animation is dressed (`show` lists it); hair hidden or `fit_hair` under headwear;
+      visors, hair holes, edge gaps, off-palette pixels); every animation
+      (pose clips included) is dressed by `dress_animation` (`show` lists
+      it), with no items re-described; hair hidden or `fit_hair` under headwear;
       draw order (incl. per-direction `back` slot) written down for the engine.
 - [ ] Exported in the engine's format (`references/export-and-selling.md`).
 

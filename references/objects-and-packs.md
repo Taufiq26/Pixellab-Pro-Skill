@@ -155,3 +155,11 @@ Prefer splitting in this order:
 **Colour-only tiers cost 0 gens.** If tiers differ only in colour and the
 shape stays the same, recolour in code or with `pixelart_workbench` cluster
 recolor instead. Use the ladder when tiers also gain detail.
+
+**Animating tier-ups (merge / level-up moments).** The ladder gives still
+sprites. To show the change from tier n to n+1, animate between two adjacent
+approved cells: `animate_image(first_frame_url=<tier n>,
+last_frame_url=<tier n+1>, ...)` for loose sprites, or, if the tiers are
+object or character states, the state-to-state recipe in
+`characters-and-animation.md` §C "Form transitions". One clip per adjacent
+pair. Same canvas for both ends. Describe the cause of the change.

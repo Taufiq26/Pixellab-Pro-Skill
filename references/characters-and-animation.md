@@ -100,6 +100,87 @@ object state change (leafy → burnt tree), day → night scenes.
 Same image as start and end = a controlled loop ("idle breathing while holding
 the shields, very subtle").
 
+### Form transitions (state A → state B)
+Source: PixelLab video "Is this the worst puzzle design ever?". Skinny
+character → `create_character_state` "fatter" → custom PixMiniMax animation
+with skinny as the start frame, big as the end frame and "drinking" as the
+action. Swapping the two frames gives the way back ("burp").
+
+Use it whenever a unit changes **form**, not just pose: grow/shrink, evolve,
+merge result, level-up or tier-up, power-up/down, transform, damaged →
+broken, disguise on/off. Do not hard-cut between the two sprites; play an
+in-between clip.
+
+```
+# 1. Both forms as states of ONE character (same identity, same canvas)
+create_character_state(character_id, edit_description="<form B>",
+                       state_name="Form B", use_color_palette_from_reference=true,
+                       override_width=W, override_height=H)   # see rule 2
+# 2. Transition A → B, one direction per call
+animate_character(character_id=<Form A state>, mode="pixminimax",   # or v3
+  custom_start_frame_url=<Form A rotation, dir D>,
+  end_frame_url=<Form B rotation, dir D>,
+  directions=[D],
+  action_description="<the cause of the change, phase by phase>",
+  frame_count=8, animation_name="a_to_b")
+# 3. Way back B → A only if the reverse is a DIFFERENT motion
+animate_character(character_id=<Form B state>, mode="pixminimax",
+  custom_start_frame_url=<Form B rotation, dir D>,
+  end_frame_url=<Form A rotation, dir D>, directions=[D],
+  action_description="<the reverse cause>", animation_name="b_to_a")
+```
+
+Rules:
+1. **Both ends are real states first.** Make and clean form B with
+   `create_character_state` before animating. Both ends are then reusable
+   sprites (idle, walk... per form), and the transition only has to bridge
+   them.
+2. **Same canvas for both ends.** `end_frame_*` must be the same size as the
+   start. If form B is bigger (grown, merged, armoured), give the room up
+   front: create B with `override_width/height`, and set A's canvas to the
+   same size (`set_canvas_size`). Both forms stay anchored at the same feet
+   position.
+3. **Describe the cause, not the result.** The end frame already shows the
+   result. The prompt says *why and how* it changes ("drinks the bottle in
+   big gulps, belly swells, staggers, settles into the new stance"; "the two
+   halves are pulled together in a flash of light, fuse, the larger form
+   steps out"). Follow §D: phases and what stays still.
+4. **One direction per call.** Generate the directions the game shows. For
+   symmetric designs generate one side and use `mirror_animation`. For a
+   game that shows a single facing (board or card games, sidescrollers),
+   one direction is enough.
+5. **The end frame is a target, not a stored frame.** The last generated frame
+   only approaches B. Compare it with B's rotation. If it does not match, trim
+   the tail and let the engine cut to B's real idle on the last frame, or
+   replace the last frame with B (`save_to_asset`), so the switch to B's
+   loops never pops.
+6. **Way back:** if the reverse is the same motion played backwards (shrink =
+   grow reversed), play the clip backwards in the engine for free. Generate
+   B → A (start and end swapped) only when the way back is a different action
+   (drink vs. burp, power-up vs. exhausted collapse).
+7. **Tiers and chains:** for a ladder of forms (tier 1 → 2 → 3 …), make one
+   state per tier and one transition per adjacent pair. Never one clip that
+   skips tiers. Tier appearance comes from the variant ladder or states
+   (`objects-and-packs.md` §G, §B here); this section only animates between
+   them.
+8. **Merges and multi-unit effects:** the generated clip covers one unit
+   changing form. Moving the source units together, hiding the absorbed
+   ones and flashes are engine work or `vfx_workbench` overlays, timed to
+   the transition clip.
+9. **Paperdolls:** both forms are bare states of the paperdoll base. Animate
+   the transition **on the base** (`custom_start_frame_url` = bare form A,
+   `end_frame_url` = bare form B), then dress it with `dress_animation`
+   (estimate first). No item prompts (`paperdoll-equipment.md` §D). If items cannot follow a
+   body change (an outfit that should stretch), dress with the items of
+   **both** forms only if the result reads cleanly. Otherwise hide the item
+   layers during the clip and cover the switch with a VFX flash. Report which
+   route you used.
+10. **Objects and pieces too:** the same recipe works on objects
+    (`create_object_state` for form B, then `animate_object(mode="v3" or
+    "pixminimax", custom_start_frame_*, end_frame_*)`, same size, one direction
+    per call). `animate_image(first_frame_url, last_frame_url)` covers loose
+    sprites.
+
 ### Loose images (`animate_image`)
 For sprites that are not PixelLab characters/objects, scenes up to 256x256,
 non-square canvases (e.g. 196x130), portraits:

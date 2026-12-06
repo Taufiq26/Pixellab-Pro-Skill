@@ -10,8 +10,9 @@
 - Paperdoll characters: export the bare base, then each item with
   `export_asset(..., outfit=<item_id>)`. Every item comes out in the same
   cells as the base sheet, so the engine stacks them. Use `outfit="worn"` for a
-  flattened preview only. Record slot → item ids and the draw order in the
-  `manifest.json`. See `paperdoll-equipment.md` §F.
+  flattened preview only. `export_asset(format="outfit")` gives the dressed
+  character plus every item layer in one download. Record slot → item ids
+  and the draw order in the `manifest.json`. See `paperdoll-equipment.md` §F.
 - Tilesets: `get_topdown_tileset` / `get_tiles_pro` give download links and
   autotile rules (Wang corners / N-E-S-W bitmasks).
 - UI: per-element PNG + 9-slice insets in metadata.json.

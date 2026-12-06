@@ -28,7 +28,7 @@ outfit means swapping a layer, in the game as well as in PixelLab.
 | "Add outfit to this animation" | `action="dress_animation"`, `animation_group_id` (the `[group: ...]` id from `get_character`), optional `item_ids` (default: every worn item) |
 | Take a clothed character's outfit apart onto a base | `action="take_apart"`, `from_character_id` |
 | List items, see what is worn and dressed | `action="show"` (`include_preview=true` returns the dressed rotations) |
-| Export | `export_asset(format="spritesheet" \| "gif", outfit="worn")` for the dressed character; `outfit=<item_id>` for one item alone, laid out in the same cells as the base sheet so it stacks over it |
+| Export | `export_asset(format="outfit")`: the dressed character plus every item as its own layer. `export_asset(format="spritesheet" \| "gif", outfit="worn")` gives the dressed character; `outfit=<item_id>` gives one item alone, in the same cells as the base sheet so it stacks over it |
 
 `estimate=true` on `make_item` / `fit_hair` / `dress_animation` /
 `take_apart` returns the cost without spending anything. Use it before any
@@ -84,8 +84,8 @@ Rules:
    the Art Bible. Engine frames must use the grown size.
 5. **Outfits are sets of item ids.** Record each outfit (e.g. "knight" = helm +
    top + bottoms + shoes + shoulders + back + hands) in the Art Bible or game
-   data, with each item's exact slot, description and name: pose states (§D)
-   remake items from them. Do not bake an outfit into a new state.
+   data, with each item's exact slot, description and name (needed only for
+   revisions, §D.3). Do not bake an outfit into a new state.
 6. **Colour or tier variants of an item are `recolour`, not new items.** Use it
    for steel → gold → teal, faction colours and hair colours. It is free and
    already on every dressed animation. Use `make_item` only when the shape
@@ -100,57 +100,76 @@ bald copy whose old outfit is now items. Check with `show` that every
 expected piece (hair, top, bottoms, shoes...) came back. If a piece is
 missing, `make_item` it or use `take_apart` with `from_character_id`.
 
-## D. Animations on a paperdoll (pose states still apply)
+## D. Pose states and animations on a paperdoll (PixelLab-native, no item prompts)
 
-SKILL.md §2.1 ("state first, animate second") is **not** relaxed for
-paperdolls. Every action still starts from a pose state that is already inside
-the action. On a paperdoll that pose state exists twice: as a **bare pose
-state** and as the **outfit items drawn on that pose**. Equipment belongs to
-one character state ("Id of the character (one state of it)"), so each pose
-state carries its own items.
+SKILL.md §2.1 ("state first, animate second") is **not** relaxed. Every
+action still starts from a pose state that is already inside the action. Rule
+for equipment: **items are described once, on the paperdoll base (or come from
+`paperdoll_base` / `take_apart`). Every pose and every animation gets them
+through PixelLab's own equipment feature (`dress_animation`), never by
+describing the items again.** Item prompts after that are only revisions
+(§D.3).
 
-Items are drawn on the **standing rotations** of the state they belong to.
-Every new animation comes back bare. Order, per action:
+Why it works: an animation can start from any pose image
+(`custom_start_frame_url`) while it still belongs to the paperdoll base. Base
+animations are dressed with the base's items, so every outfit, swap and
+`recolour` follows automatically. The bare pose state is only the source of
+the start frame and needs no items of its own.
 
+### D.1 Per action
 1. **Bare pose state from the paperdoll base.**
    `create_character_state(character_id=<paperdoll base>,
-   edit_description="mid-walk, left leg forward", state_name="Mid Walk (base)",
-   use_color_palette_from_reference=true)`. Keep it bald and in underwear,
-   with no clothing words in `edit_description`. Fix its rotations before going
-   on.
-2. **Outfit on the pose state.** `character_equipment(character_id=<pose
-   state>, action="show")` first. If the base's items are already listed,
-   `wear` them. If not, `make_item` every item of the outfit again on the pose
-   state with the **same slot, description and name** as on the base (record
-   them in the Art Bible, see §B.5). Use `estimate=true` first and
-   `recolour` for colour variants, exactly as on the base. Compare each item
-   with the base version direction by direction (same shape, colours, trim).
-   Reroll or clean up drift before animating.
-3. **Animate the bare pose state**, following all of SKILL.md §2 (motion
-   paragraph, frame budget, canvas room, interpolation). Never animate the
-   dressed look as one flattened sprite; the layers would be lost.
-4. **Mirror** if the design is symmetric: `mirror_animation` before dressing, so
-   the dressed layers cover every direction. An asymmetric item (one
-   pauldron, a sword on one hip) makes the outfit asymmetric. Then do not
-   mirror; generate all 8 directions.
-5. **Dress the animation** on the pose state:
-   `character_equipment(character_id=<pose state>, action="dress_animation",
-   animation_group_id=..., estimate=true)`, then the real call. When you add a
-   new item to an outfit later, make it on **every** pose state that has
-   animations, then dress only that item (`item_ids=[new]`): the website draws
-   only the missing piece.
-6. `show` on each pose state → confirm every worn item lists the animation.
-   Swaps and recolours then appear on it automatically.
+   edit_description="mid-walk, left leg forward", state_name="Mid Walk (bare)",
+   use_color_palette_from_reference=true)`. No clothing words: it stays bald
+   and in underwear. Fix its rotations (a clean start frame is worth more than
+   any prompt).
+2. **Animate on the base, starting from the pose.** One direction per call:
+   ```
+   animate_character(character_id=<paperdoll base>, mode="v3",  # or pixminimax
+     custom_start_frame_url=<pose state rotation, direction D>,
+     directions=[D], keep_first_frame=true,
+     action_description="<motion paragraph, SKILL.md §2.2>",
+     frame_count=8, animation_name="walk")
+   ```
+   Add the remaining directions to the same animation with
+   `animation_group_id`. Mirror symmetric designs (`mirror_animation`) before
+   dressing. An asymmetric item (one pauldron, a sword on one hip) makes the
+   outfit asymmetric, so generate all 8 directions instead.
+3. **Dress it with PixelLab:**
+   `character_equipment(character_id=<paperdoll base>,
+   action="dress_animation", animation_group_id=..., estimate=true)`, then the
+   real call. Every frame is dressed, including frame 0, which is the pose
+   itself, so the dressed pose comes for free.
+4. `show` → every worn item lists the animation. Swaps and recolours now
+   appear on it with no further calls.
 
-**Bookkeeping:** keep a matrix in the Art Bible of *pose states × items*
-(item id per state, dressed animations per state), so the engine can map one
-logical item ("Steel Helm") to the right layer for each animation. A logical
-item that is missing on any pose state with an animation is a quality-gate
-failure.
+**A still pose** (stance sprite, portrait pose, "holding the spell") that is
+not a moving clip: make it a short hold loop on the base (start = pose,
+`end_frame_url` = the same pose, "subtle breathing, holds the pose") and dress
+it. That gives the dressed pose in every generated direction.
 
-**Cost:** each pose state multiplies `make_item` by the number of items worn
-on it. Estimate the whole matrix before starting (`estimate=true` on one item
-× items × pose states) and state the total to the user (SKILL.md §4).
+**A new item later:** `make_item` it once on the base, then
+`dress_animation(item_ids=[new])` on every existing animation. Only the new
+piece is drawn.
+
+### D.2 Guard
+Run `dress_animation(estimate=true)` on the first animation of a project.
+If PixelLab refuses an animation that starts from a custom start frame, stop
+and tell the user. Do **not** fall back silently to re-describing items on the
+pose state, because that is the drift this workflow exists to avoid.
+
+### D.3 Revisions (the only place item prompts appear)
+In order of preference:
+1. A few wrong pixels on a dressed frame: clean up the item layer
+   (`show` with `item_id`, edit, `save_to_asset`).
+2. One item dressed badly on an animation: `dress_animation(item_ids=[that
+   item])` again.
+3. The item itself is wrong everywhere: `make_item` a corrected version on the
+   base (the description is a revision of the original: same slot and name,
+   plus the fix), `remove` the old one, re-dress the animations it was on.
+
+**Cost:** per animation, one `dress_animation` (estimate first). Never items ×
+pose states.
 
 ## E. Cleanup (every item, every direction)
 
@@ -171,8 +190,10 @@ layer. Zoom in on edges after `dress_animation` too.
   helmet. Use the slot order from the exported paperdoll file when you have it
   (website or REST `GET /characters/{id}/equipment/export` ZIP: each item one
   image per direction and frame, plus a file listing slots and draw order).
-  Through `export_asset` you export the base, then each item with
-  `outfit=<item_id>`, and you define the order in the engine. A sensible
+  Through the MCP, `export_asset(format="outfit")` gives the dressed
+  character plus every item as its own layer. For engine sheets, export the
+  base spritesheet, then each item with `outfit=<item_id>`, and define the
+  order in the engine. A sensible
   default, inner to outer: base → bottoms → shoes → top → waist → arms →
   hands → shoulders → hair → head, with `back` placed per direction (below).
 - **Order can depend on direction.** Back items (capes, backpacks) are drawn
